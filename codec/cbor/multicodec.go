@@ -5,6 +5,7 @@ import (
 
 	"github.com/ipld/go-ipld-prime/codec"
 	"github.com/ipld/go-ipld-prime/codec/dagcbor"
+	internalcbor "github.com/ipld/go-ipld-prime/codec/internal/cbor"
 	"github.com/ipld/go-ipld-prime/datamodel"
 	"github.com/ipld/go-ipld-prime/multicodec"
 )
@@ -34,7 +35,5 @@ func Decode(na datamodel.NodeAssembler, r io.Reader) error {
 //
 // This is the function that will be registered in the default multicodec registry during package init time.
 func Encode(n datamodel.Node, w io.Writer) error {
-	return dagcbor.EncodeOptions{
-		AllowLinks: false,
-	}.Encode(n, w)
+	return internalcbor.EncodeOptions{}.Encode(n, w)
 }

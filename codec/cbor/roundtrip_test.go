@@ -2,6 +2,8 @@ package cbor
 
 import (
 	"bytes"
+	"encoding/hex"
+	"math"
 	"strings"
 	"testing"
 
@@ -64,4 +66,11 @@ func TestRoundtripScalar(t *testing.T) {
 		qt.Assert(t, err, qt.IsNil)
 		qt.Check(t, nb.Build(), nodetests.NodeContentEquals, simple)
 	})
+}
+
+func TestEncodeNegativeZero(t *testing.T) {
+	var buf bytes.Buffer
+	err := Encode(basicnode.NewFloat(math.Copysign(0, -1)), &buf)
+	qt.Assert(t, err, qt.IsNil)
+	qt.Check(t, hex.EncodeToString(buf.Bytes()), qt.Equals, "fb8000000000000000")
 }

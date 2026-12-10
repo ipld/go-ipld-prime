@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
+	"io"
 	"math"
 	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
 	cid "github.com/ipfs/go-cid"
+	refmtcbor "github.com/polydawn/refmt/cbor"
 
+	"github.com/ipld/go-ipld-prime/codec"
 	"github.com/ipld/go-ipld-prime/datamodel"
 	"github.com/ipld/go-ipld-prime/fluent"
 	cidlink "github.com/ipld/go-ipld-prime/linking/cid"
@@ -90,6 +93,56 @@ func TestRoundtripScalar(t *testing.T) {
 		qt.Assert(t, err, qt.IsNil)
 		qt.Check(t, nb.Build(), nodetests.NodeContentEquals, simple)
 	})
+}
+
+func TestEncodeFloats(t *testing.T) {
+	negativeZero := math.Copysign(0, -1)
+	list := fluent.MustBuildList(basicnode.Prototype.List, 1, func(la fluent.ListAssembler) {
+		la.AssembleValue().AssignFloat(negativeZero)
+	})
+	m := fluent.MustBuildMap(basicnode.Prototype.Map, 1, func(ma fluent.MapAssembler) {
+		ma.AssembleEntry("z").AssignFloat(negativeZero)
+	})
+	nested := fluent.MustBuildMap(basicnode.Prototype.Map, 1, func(ma fluent.MapAssembler) {
+		ma.AssembleEntry("z").AssignNode(list)
+	})
+
+	tests := []struct {
+		name string
+		node datamodel.Node
+		hex  string
+	}{
+		{"negative zero scalar", basicnode.NewFloat(negativeZero), "fb0000000000000000"},
+		{"negative zero in list", list, "81fb0000000000000000"},
+		{"negative zero in map", m, "a1617afb0000000000000000"},
+		{"negative zero in nested list", nested, "a1617a81fb0000000000000000"},
+		{"positive zero", basicnode.NewFloat(0), "fb0000000000000000"},
+		{"nonzero float", basicnode.NewFloat(-1.25), "fbbff4000000000000"},
+		{"integer zero", basicnode.NewInt(0), "00"},
+	}
+	encoders := []struct {
+		name   string
+		encode codec.Encoder
+	}{
+		{"Encode", Encode},
+		{"EncodeOptions", EncodeOptions{}.Encode},
+		{"Marshal", func(n datamodel.Node, w io.Writer) error {
+			return Marshal(n, refmtcbor.NewEncoder(w), EncodeOptions{MapSortMode: codec.MapSortMode_RFC7049})
+		}},
+	}
+
+	for _, encoder := range encoders {
+		t.Run(encoder.name, func(t *testing.T) {
+			for _, test := range tests {
+				t.Run(test.name, func(t *testing.T) {
+					var buf bytes.Buffer
+					err := encoder.encode(test.node, &buf)
+					qt.Assert(t, err, qt.IsNil)
+					qt.Check(t, hex.EncodeToString(buf.Bytes()), qt.Equals, test.hex)
+				})
+			}
+		})
+	}
 }
 
 func TestRoundtripLinksAndBytes(t *testing.T) {

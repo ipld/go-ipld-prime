@@ -1,3 +1,5 @@
 package dagcbor
 
-const linkTag = 42
+import "github.com/ipld/go-ipld-prime/codec/internal/cbor"
+
+const linkTag = cbor.LinkTag
