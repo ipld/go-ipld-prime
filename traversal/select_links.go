@@ -36,7 +36,9 @@ func accumulateLinks(a *[]datamodel.Link, n datamodel.Node) error {
 			if err != nil {
 				return err
 			}
-			accumulateLinks(a, v)
+			if err := accumulateLinks(a, v); err != nil {
+				return err
+			}
 		}
 	case datamodel.Kind_List:
 		for itr := n.ListIterator(); !itr.Done(); {
@@ -44,7 +46,9 @@ func accumulateLinks(a *[]datamodel.Link, n datamodel.Node) error {
 			if err != nil {
 				return err
 			}
-			accumulateLinks(a, v)
+			if err := accumulateLinks(a, v); err != nil {
+				return err
+			}
 		}
 	case datamodel.Kind_Link:
 		lnk, _ := n.AsLink()
