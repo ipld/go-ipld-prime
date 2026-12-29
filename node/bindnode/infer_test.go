@@ -306,14 +306,16 @@ func TestSchemaTypeInGoArgument(t *testing.T) {
 
 	schemaType := schema.SpawnString("Example")
 	t.Run("Prototype", func(t *testing.T) {
+		qt.Assert(t, bindnode.Prototype(nil, schemaType).Type(), qt.Equals, schemaType)
 		qt.Assert(t, func() {
 			bindnode.Prototype(schemaType, nil)
-		}, qt.PanicMatches, "bindnode: ptrType is a schema.Type, pass it as schemaType")
+		}, qt.PanicMatches, `bindnode: ptrType is a schema\.Type, pass it as schemaType`)
 	})
 	t.Run("Wrap", func(t *testing.T) {
+		qt.Assert(t, bindnode.Wrap(new(string), schemaType).Type(), qt.Equals, schemaType)
 		qt.Assert(t, func() {
 			bindnode.Wrap(schemaType, nil)
-		}, qt.PanicMatches, "bindnode: ptrVal is a schema.Type, pass it as schemaType")
+		}, qt.PanicMatches, `bindnode: ptrVal is a schema\.Type, pass it as schemaType`)
 	})
 }
 
