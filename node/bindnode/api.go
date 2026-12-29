@@ -41,6 +41,9 @@ func Prototype(ptrType interface{}, schemaType schema.Type, options ...Option) s
 	if ptrType == nil {
 		goType = inferGoType(schemaType, make(map[schema.TypeName]inferredStatus), 0)
 	} else {
+		if _, ok := ptrType.(schema.Type); ok {
+			panic("bindnode: ptrType is a schema.Type, pass it as schemaType")
+		}
 		goPtrType := reflect.TypeOf(ptrType)
 		if goPtrType.Kind() != reflect.Ptr {
 			panic("bindnode: ptrType must be a pointer")
@@ -433,6 +436,9 @@ func applyOptions(opt ...Option) *config {
 func Wrap(ptrVal interface{}, schemaType schema.Type, options ...Option) schema.TypedNode {
 	if ptrVal == nil {
 		panic("bindnode: ptrVal must not be nil")
+	}
+	if _, ok := ptrVal.(schema.Type); ok {
+		panic("bindnode: ptrVal is a schema.Type, pass it as schemaType")
 	}
 	goPtrVal := reflect.ValueOf(ptrVal)
 	if goPtrVal.Kind() != reflect.Ptr {
