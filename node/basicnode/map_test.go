@@ -1,6 +1,7 @@
 package basicnode_test
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
@@ -247,14 +248,62 @@ func TestMapLookupError(t *testing.T) {
 	_, err = mapNode.LookupByString("frog")
 	qt.Check(t, err, qt.ErrorMatches, `key not found: "frog"`)
 
+	for _, tc := range []struct {
+		name string
+		key  datamodel.Node
+	}{
+		{"int", basicnode.NewInt(3)},
+		{"bool", basicnode.NewBool(true)},
+		{"bytes", basicnode.NewBytes([]byte("dog"))},
+		{"null", datamodel.Null},
+		{"absent", datamodel.Absent},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, asStringErr := tc.key.AsString()
+			want := asStringErr.(datamodel.ErrWrongKind)
+			want.MethodName = "LookupByNode (map key)"
+
+			result, err := mapNode.LookupByNode(tc.key)
+			qt.Check(t, result, qt.IsNil)
+			qt.Check(t, err, qt.DeepEquals, want)
+			// Preserve the concrete error type and all key-kind information.
+			var got datamodel.ErrWrongKind
+			qt.Assert(t, errors.As(err, &got), qt.Equals, true)
+			qt.Check(t, got, qt.DeepEquals, want)
+		})
+	}
 	_, err = mapNode.LookupByNode(basicnode.NewInt(3))
-	// TODO(dustmop): This error message is not great. It's about how the
-	// int node could not be converted when the real problem is that this
-	// method should not accept ints as parameters
-	qt.Check(t, err, qt.ErrorMatches, `func called on wrong kind: "AsString" called on a int node \(kind: int\), but only makes sense on string`)
+	qt.Check(t, err, qt.ErrorMatches, `func called on wrong kind: "LookupByNode \(map key\)" called on a int node \(kind: int\), but only makes sense on string`)
+
+	// String keys still work, and missing keys retain the existing error type.
+	result, err := mapNode.LookupByNode(basicnode.NewString("dog"))
+	qt.Assert(t, err, qt.IsNil)
+	qt.Check(t, must.String(result), qt.Equals, "bark")
+	_, err = mapNode.LookupByNode(basicnode.NewString("frog"))
+	missing, ok := err.(datamodel.ErrNotExists)
+	qt.Assert(t, ok, qt.Equals, true)
+	qt.Check(t, missing.Segment.String(), qt.Equals, "frog")
+
+	// Custom key conversions and their unrelated errors are unchanged.
+	customErr := errors.New("custom key conversion failed")
+	_, err = mapNode.LookupByNode(mapKeyWithAsString{err: customErr})
+	qt.Check(t, err, qt.Equals, customErr)
+	result, err = mapNode.LookupByNode(mapKeyWithAsString{value: "dog"})
+	qt.Assert(t, err, qt.IsNil)
+	qt.Check(t, must.String(result), qt.Equals, "bark")
 
 	_, err = mapNode.LookupByIndex(0)
 	qt.Check(t, err, qt.ErrorMatches, `func called on wrong kind: "LookupByIndex" called on a map node \(kind: map\), but only makes sense on list`)
+}
+
+type mapKeyWithAsString struct {
+	datamodel.Node
+	value string
+	err   error
+}
+
+func (key mapKeyWithAsString) AsString() (string, error) {
+	return key.value, key.err
 }
 
 func TestMapNewBuilderUsageError(t *testing.T) {
