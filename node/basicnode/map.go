@@ -43,6 +43,11 @@ func (n *plainMap) LookupByString(key string) (datamodel.Node, error) {
 func (n *plainMap) LookupByNode(key datamodel.Node) (datamodel.Node, error) {
 	ks, err := key.AsString()
 	if err != nil {
+		if wrongKind, ok := err.(datamodel.ErrWrongKind); ok && wrongKind.MethodName == "AsString" {
+			// Add map-key context without changing the concrete error type.
+			wrongKind.MethodName = "LookupByNode (map key)"
+			return nil, wrongKind
+		}
 		return nil, err
 	}
 	return n.LookupByString(ks)
